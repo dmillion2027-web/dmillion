@@ -25,12 +25,10 @@ export function StripePaymentForm({ total, orderId, shippingEmail, shippingName,
     setLoading(true);
 
     try {
-      // 1. Create payment intent on backend
-      const intentResponse = await fetch(`${API_BASE}/api/create-payment-intent`, {
+      // 1. Create payment intent using PHP API on cPanel (same domain, no CORS issues)
+      const intentResponse = await fetch('/api/create-payment-intent.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        credentials: 'omit',
-        mode: 'cors',
         body: JSON.stringify({
           amount: total,
           orderId: orderId,

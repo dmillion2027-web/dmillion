@@ -8,6 +8,7 @@ import {
 import { useCart } from '../context/CartContext';
 import { supabase } from '../lib/supabase';
 import { useQRScanTracking } from '../hooks/useQRScanTracking';
+import { ProductSchema } from '../components/ProductSchema';
 import fallbackImage from '../assets/images/Black_Leather_DMP_Monogram_Handbag-removebg-preview.png';
 
 // Draggable + zoomable image viewer
@@ -56,7 +57,6 @@ export function ProductDetailPage() {
   useQRScanTracking(id);
 
   const features = [
-    { icon: Truck, text: 'Free Express Shipping' },
     { icon: Shield, text: '2-Year Warranty' },
     { icon: RotateCcw, text: '30-Day Returns' },
   ];
@@ -135,7 +135,9 @@ export function ProductDetailPage() {
   const displayImage = product.image_url || fallbackImage;
 
   return (
-    <div className="min-h-screen pt-20 bg-gradient-to-b from-stone-50 to-white">
+    <>
+      <ProductSchema product={product} />
+      <div className="min-h-screen pt-20 bg-gradient-to-b from-stone-50 to-white">
       <div className="container mx-auto px-4 sm:px-6 py-8 sm:py-12">
         
         {/* Breadcrumb */}
@@ -307,7 +309,7 @@ export function ProductDetailPage() {
               {[
                 { title: 'Product Details', content: ['Premium Italian leather', 'Gold-tone hardware', 'Interior zip pocket and card slots', 'Adjustable chain strap', 'Dust bag included', 'Dimensions: 10" x 7" x 3"'] },
                 { title: 'Care Instructions', content: ['Clean with a soft, dry cloth', 'Avoid exposure to direct sunlight', 'Store in provided dust bag', 'Keep away from water and chemicals'] },
-                { title: 'Shipping & Returns', content: ['Free express shipping worldwide', '30-day return policy', 'Items must be unused with tags attached', 'Delivery within 3-5 business days'] },
+                { title: 'Shipping & Returns', content: ['30-day return policy', 'Items must be unused with tags attached', 'Delivery within 3-5 business days'] },
               ].map((item) => (
                 <details key={item.title} className="group">
                   <summary className="flex justify-between items-center cursor-pointer font-semibold py-2 text-xs sm:text-sm">
@@ -323,6 +325,7 @@ export function ProductDetailPage() {
           </motion.div>
         </div>
       </div>
-    </div>
+      </div>
+    </>
   );
 }

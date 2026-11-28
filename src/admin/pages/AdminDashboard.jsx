@@ -37,6 +37,7 @@ const EMPTY_FORM = {
   category: 'handbag',
   price: '',
   stock_quantity: '',
+  shipping_fee: '',
   featured: false,
   color: '#ffffff',
 };
@@ -69,86 +70,98 @@ export function AdminDashboard({ user, onLogout }) {
   // Effects
   useEffect(() => {
     // Force a hard refresh on mount OR when user changes
-    console.log('AdminDashboard mounted/user changed - forcing fresh data load', user?.email);
     
     // Clear any existing state first
     setProducts([]);
     setOrders([]);
     setSubscribers([]);
+    setLoading(true);
+    setOrdersLoading(true);
+    setSubscribersLoading(true);
     
-    // Then fetch fresh data with a longer delay to let connection establish
-    const fetchTimeout = setTimeout(() => {
-      console.log('Fetching fresh data after delay');
-      fetchProducts();
-      fetchOrders();
-      fetchSubscribers();
-    }, 300);
+    // Fetch immediately on login with sequential loading
+    const fetchImmediately = async () => {
+      try {
+        // Fetch orders first
+        await fetchOrders();
+        
+        // Small delay to ensure orders finish
+        await new Promise(resolve => setTimeout(resolve, 100));
+        
+        // Then fetch products
+        await fetchProducts();
+        
+        // Small delay
+        await new Promise(resolve => setTimeout(resolve, 100));
+        
+        // Then fetch subscribers
+        await fetchSubscribers();
+      } catch (err) {
+        console.error('Error in initial fetch:', err);
+      }
+    };
 
-    // Poll every 2 seconds for real-time feel
+    // Call immediately first with sequential fetching
+    fetchImmediately();
+
+    // Poll every 3 seconds for real-time data (less aggressive)
     const pollInterval = setInterval(() => {
       fetchProducts();
       fetchOrders();
       fetchSubscribers();
-    }, 2000);
+    }, 3000);
 
     return () => {
-      clearTimeout(fetchTimeout);
       clearInterval(pollInterval);
     };
-  }, [user, activeTab]);
+  }, [user]);
 
   // Real-time subscriptions for live data
   useEffect(() => {
-    console.log('Setting up real-time subscriptions for user:', user?.email);
-
-    // Subscribe to orders changes in real-time
+    // Subscribe to orders changes in real-time - with immediate fetch
     const ordersChannel = adminSupabase
-      .channel('orders-changes', { config: { broadcast: { self: true } } })
+      .channel('admin-orders-changes')
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'orders' },
         (payload) => {
-          console.log('Real-time order event detected:', payload.eventType, payload);
-          setTimeout(() => fetchOrders(), 100);
+          // Immediate fetch without delay for instant updates
+          fetchOrders();
         }
       )
-      .subscribe((status, err) => {
-        console.log('Orders subscription status:', status, err);
+      .subscribe((status) => {
       });
 
-    // Subscribe to products changes in real-time
+    // Subscribe to products changes in real-time - with immediate fetch
     const productsChannel = adminSupabase
-      .channel('products-changes', { config: { broadcast: { self: true } } })
+      .channel('admin-products-changes')
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'products' },
         (payload) => {
-          console.log('Real-time product event detected:', payload.eventType, payload);
-          setTimeout(() => fetchProducts(), 100);
+          // Immediate fetch without delay for instant updates
+          fetchProducts();
         }
       )
-      .subscribe((status, err) => {
-        console.log('Products subscription status:', status, err);
+      .subscribe((status) => {
       });
 
-    // Subscribe to subscribers changes in real-time
+    // Subscribe to subscribers changes in real-time - with immediate fetch
     const subscribersChannel = adminSupabase
-      .channel('subscribers-changes', { config: { broadcast: { self: true } } })
+      .channel('admin-subscribers-changes')
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'newsletter_subscribers' },
         (payload) => {
-          console.log('Real-time subscriber event detected:', payload.eventType, payload);
-          setTimeout(() => fetchSubscribers(), 100);
+          // Immediate fetch without delay for instant updates
+          fetchSubscribers();
         }
       )
-      .subscribe((status, err) => {
-        console.log('Subscribers subscription status:', status, err);
+      .subscribe((status) => {
       });
 
     // Cleanup subscriptions
     return () => {
-      console.log('Cleaning up real-time subscriptions');
       adminSupabase.removeChannel(ordersChannel);
       adminSupabase.removeChannel(productsChannel);
       adminSupabase.removeChannel(subscribersChannel);
@@ -157,9 +170,15 @@ export function AdminDashboard({ user, onLogout }) {
 
   // Additional effect to refresh when tab changes
   useEffect(() => {
-    fetchProducts();
-    fetchOrders();
-    fetchSubscribers();
+    if (activeTab === 'overview' || activeTab === 'analytics' || activeTab === 'orders') {
+      fetchOrders();
+    }
+    if (activeTab === 'overview' || activeTab === 'products') {
+      fetchProducts();
+    }
+    if (activeTab === 'overview' || activeTab === 'subscribers') {
+      fetchSubscribers();
+    }
   }, [activeTab]);
 
   // Handler Functions
@@ -171,22 +190,22 @@ export function AdminDashboard({ user, onLogout }) {
   const fetchOrders = async () => {
     setOrdersLoading(true);
     try {
-      // Force fresh data by adding a cache buster query param
-      const cacheBuster = `?t=${Date.now()}`;
       const { data, error, status } = await adminSupabase
         .from('orders')
         .select('*, order_items(*, products(*))')
         .order('created_at', { ascending: false });
       
       if (error) {
-        console.error('Fetch orders error:', error);
         throw error;
       }
-      console.log('Orders fetched - status:', status, 'count:', data?.length || 0, 'timestamp:', new Date().toISOString());
+      
+      const count = data?.length || 0;
+      
       setOrders(data || []);
+      return data || [];
     } catch (err) {
-      console.error('Fetch orders failed:', err);
       showToast('Failed to load orders', 'error');
+      return [];
     } finally {
       setOrdersLoading(false);
     }
@@ -222,11 +241,9 @@ export function AdminDashboard({ user, onLogout }) {
           });
         }
       } catch (emailErr) {
-        console.error('Status email error:', emailErr);
         // Don't block the status update if email fails
       }
     } catch (err) {
-      console.error('Update error:', err);
       showToast('Failed to update order status', 'error');
       // Revert on error by fetching fresh data
       fetchOrders();
@@ -242,7 +259,7 @@ export function AdminDashboard({ user, onLogout }) {
         .from('order_items')
         .delete()
         .eq('order_id', orderId);
-      if (itemsError) console.error('Items delete error:', itemsError);
+      if (itemsError) ;
 
       const { error } = await adminSupabase
         .from('orders')
@@ -253,7 +270,6 @@ export function AdminDashboard({ user, onLogout }) {
       setDeleteOrderConfirm(null);
       setOrders(prev => prev.filter(o => o.id !== orderId));
     } catch (err) {
-      console.error('Delete order error:', err);
       showToast(`Failed: ${err.message}`, 'error');
     } finally {
       setDeletingOrderId(null);
@@ -268,11 +284,11 @@ export function AdminDashboard({ user, onLogout }) {
         .select('*')
         .order('subscribed_at', { ascending: false });
       if (error) throw error;
-      console.log('Subscribers fetched:', data);
       setSubscribers(data || []);
+      return data || [];
     } catch (err) {
-      console.error('Fetch subscribers error:', err);
       showToast('Failed to load subscribers', 'error');
+      return [];
     } finally {
       setSubscribersLoading(false);
     }
@@ -299,13 +315,13 @@ export function AdminDashboard({ user, onLogout }) {
         .select('*')
         .order('created_at', { ascending: false });
       if (error) throw error;
-      console.log('Products fetched:', data);
       setProducts(data || []);
-    } catch (err) {
-      console.error('Fetch products error:', err);
-      showToast('Failed to load products', 'error');
-    } finally {
       setLoading(false);
+      return data || [];
+    } catch (err) {
+      showToast('Failed to load products', 'error');
+      setLoading(false);
+      return [];
     }
   };
 
@@ -346,6 +362,7 @@ export function AdminDashboard({ user, onLogout }) {
         ...form,
         price: parseFloat(form.price),
         stock_quantity: parseInt(form.stock_quantity),
+        shipping_fee: parseFloat(form.shipping_fee || 0),
         image_url,
       };
 
@@ -384,6 +401,7 @@ export function AdminDashboard({ user, onLogout }) {
       category: product.category,
       price: product.price,
       stock_quantity: product.stock_quantity,
+      shipping_fee: product.shipping_fee || '',
       featured: product.featured,
       color: product.color || '#ffffff',
       image_url: product.image_url || '',
@@ -682,6 +700,7 @@ export function AdminDashboard({ user, onLogout }) {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -10 }}
               >
+                {/* Header with Refresh Button */}
                 <div className="flex items-center justify-between mb-6">
                   <div>
                     <h1 className="text-xl sm:text-2xl md:text-3xl font-bold mb-1 sm:mb-2 text-gray-900">Dashboard</h1>
@@ -1377,6 +1396,21 @@ export function AdminDashboard({ user, onLogout }) {
                           placeholder="0"
                           className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-gray-200 rounded-lg sm:rounded-xl focus:outline-none focus:border-[#e8d5b7] transition-colors text-xs sm:text-sm"
                         />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs sm:text-sm text-gray-600 mb-2 font-medium">Shipping Fee (CA$) *</label>
+                        <input
+                          type="number"
+                          value={form.shipping_fee}
+                          onChange={e => setForm({ ...form, shipping_fee: e.target.value })}
+                          required
+                          min="0"
+                          step="0.01"
+                          placeholder="e.g., 18.50"
+                          className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-gray-200 rounded-lg sm:rounded-xl focus:outline-none focus:border-[#e8d5b7] transition-colors text-xs sm:text-sm"
+                        />
+                        <p className="text-[10px] sm:text-xs text-gray-500 mt-1">Use Canada shipping rates: Crossbody $14-22, Handbag $18-30, Backpack $22-40</p>
                       </div>
                     </div>
 

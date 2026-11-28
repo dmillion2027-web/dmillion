@@ -16,7 +16,14 @@ import { ProductDetailPage } from './pages/ProductDetailPage';
 import { CartPage } from './pages/CartPage';
 import { TrackOrderPage } from './pages/TrackOrderPage';
 import { LoginPage } from './pages/LoginPage';
-import { DashboardPage } from './pages/DashboardPage';
+import { DashboardLayout } from './pages/DashboardLayout';
+import { DashboardOverview } from './pages/dashboard/DashboardOverview';
+import { DashboardOrders } from './pages/dashboard/DashboardOrders';
+import { DashboardWishlist } from './pages/dashboard/DashboardWishlist';
+import { DashboardWallet } from './pages/dashboard/DashboardWallet';
+import { DashboardAddresses } from './pages/dashboard/DashboardAddresses';
+import { DashboardInbox } from './pages/dashboard/DashboardInbox';
+import { DashboardSettings } from './pages/dashboard/DashboardSettings';
 import { CheckoutPage } from './pages/CheckoutPage';
 import { useCart } from './context/CartContext';
 import './App.css';
@@ -41,8 +48,19 @@ function AppContent() {
             <Route path="/cart" element={<CartPage />} />
             <Route path="/track-order" element={<TrackOrderPage />} />
             <Route path="/login" element={<LoginPage />} />
-            <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/checkout" element={<CheckoutPage />} />
+            
+            {/* Dashboard nested routes */}
+            <Route path="/dashboard" element={<DashboardLayout />}>
+              <Route index element={<DashboardOverview />} />
+              <Route path="orders" element={<DashboardOrders />} />
+              <Route path="wishlist" element={<DashboardWishlist />} />
+              <Route path="wallet" element={<DashboardWallet />} />
+              <Route path="addresses" element={<DashboardAddresses />} />
+              <Route path="inbox" element={<DashboardInbox />} />
+              <Route path="settings" element={<DashboardSettings />} />
+            </Route>
+            
             <Route path="*" element={<Home />} />
           </Routes>
         </main>

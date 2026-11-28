@@ -1,5 +1,5 @@
 import { motion, AnimatePresence } from 'framer-motion';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
@@ -7,7 +7,7 @@ import { supabase } from '../lib/supabase';
 import { adminSupabase } from '../admin/lib/adminSupabase';
 import {
   CreditCard, Lock, ChevronLeft, Check,
-  MapPin, Package, ShoppingBag
+  MapPin, Package, ShoppingBag, Wallet
 } from 'lucide-react';
 import { loadStripe } from '@stripe/stripe-js';
 import { Elements, CardElement, useStripe, useElements } from '@stripe/react-stripe-js';
@@ -50,9 +50,13 @@ export function CheckoutPage() {
   const [currentStep, setCurrentStep] = useState(0);
   const [loading, setLoading] = useState(false);
   const [orderData, setOrderData] = useState(null);
+  const [paymentMethod, setPaymentMethod] = useState('card'); // 'card' or 'wallet'
+  const [wallet, setWallet] = useState(null);
 
-  const tax = getCartTotal() * 0.05;
-  const total = getCartTotal() + tax;
+  // Calculate total shipping from all items in cart
+  const shippingTotal = cartItems.reduce((total, item) => total + (parseFloat(item.shipping_fee || 0)), 0);
+  const tax = 0; // Tax calculation (set to 0 or calculate based on your tax rules)
+  const total = getCartTotal() + shippingTotal;
 
   // Shipping form
   const [shipping, setShipping] = useState({
@@ -69,10 +73,55 @@ export function CheckoutPage() {
 
   const [paymentError, setPaymentError] = useState('');
 
-  const handleShippingSubmit = (e) => {
-    e.preventDefault();
-    setCurrentStep(1);
-    window.scrollTo(0, 0);
+  useEffect(() => {
+    // Fetch wallet balance
+    if (user && currentStep === 1) {
+      const fetchWallet = async () => {
+        try {
+          const { data, error } = await supabase
+            .from('wallets')
+            .select('*')
+            .eq('user_id', user.id)
+            .single();
+          if (!error) setWallet(data);
+        } catch (err) {
+          console.error('Fetch wallet error:', err);
+        }
+      };
+      fetchWallet();
+    }
+  }, [user, currentStep]);
+
+  const handleWalletPayment = async () => {
+    if (!wallet || wallet.balance < total) {
+      setPaymentError(`Insufficient balance. You need $${(total - wallet.balance).toFixed(2)} more.`);
+      return;
+    }
+
+    setLoading(true);
+    try {
+      // Deduct from wallet
+      const { data, error } = await adminSupabase.rpc('update_wallet_balance', {
+        p_user_id: user.id,
+        p_amount: -total,
+        p_type: 'purchase',
+        p_description: `Order payment - $${total.toFixed(2)}`,
+        p_reference_id: `ORDER-${Date.now()}`
+      });
+
+      if (error) throw error;
+
+      // Treat as successful payment
+      await handlePaymentSuccess({
+        id: `wallet_${Date.now()}`,
+        payment_method: 'wallet'
+      });
+    } catch (err) {
+      console.error('Wallet payment error:', err);
+      setPaymentError(err.message || 'Wallet payment failed');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handlePaymentSuccess = async (paymentIntent) => {
@@ -124,8 +173,7 @@ export function CheckoutPage() {
 
       // Send order confirmation email
       try {
-        const API_BASE = import.meta.env.VITE_API_URL || 'https://dmillion-web.vercel.app';
-        const emailResponse = await fetch(`${API_BASE}/api/send-order-email`, {
+        const emailResponse = await fetch('/api/send-email-smtp.php', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -135,7 +183,7 @@ export function CheckoutPage() {
             order_total: `$${total.toFixed(2)}`,
             shipping_address: `${shipping.address_line1}, ${shipping.city}, ${shipping.country}`,
             order_items: cartItems.map(item => `${item.name} x${item.quantity}`).join(', '),
-            contact_email: 'support@dmillion.com',
+            contact_email: 'dmillion2027@gmail.com',
           })
         });
 
@@ -146,7 +194,11 @@ export function CheckoutPage() {
         }
       } catch (emailErr) {
         console.error('Email error:', emailErr);
+        // Email error is not critical - inbox message will be created by trigger
       }
+
+      // The inbox message will be automatically created by the database trigger
+      // when the order is inserted
 
       setOrderData({ ...order, tracking_number: tracking });
       clearCart();
@@ -162,6 +214,18 @@ export function CheckoutPage() {
 
   const handlePaymentError = (errorMessage) => {
     setPaymentError(errorMessage);
+  };
+
+  const handleShippingSubmit = (e) => {
+    e.preventDefault();
+    // Validate shipping form
+    if (!shipping.full_name || !shipping.email || !shipping.address_line1 || !shipping.city || !shipping.country || !shipping.postal_code) {
+      setPaymentError('Please fill in all required fields');
+      return;
+    }
+    setPaymentError('');
+    setCurrentStep(1);
+    window.scrollTo(0, 0);
   };
 
   if (cartItems.length === 0 && currentStep !== 2) {
@@ -269,7 +333,7 @@ export function CheckoutPage() {
               </form>
 
               {/* Order Summary */}
-              <OrderSummary cartItems={cartItems} total={total} tax={tax} getCartTotal={getCartTotal} />
+              <OrderSummary cartItems={cartItems} total={total} tax={tax} getCartTotal={getCartTotal} shippingTotal={shippingTotal} />
             </motion.div>
           )}
 
@@ -287,16 +351,99 @@ export function CheckoutPage() {
                     <h2 className="text-xl font-serif">Payment Details</h2>
                   </div>
 
-                  <Elements stripe={stripePromise}>
-                    <StripePaymentForm
-                      total={total}
-                      orderId={user?.id}
-                      shippingEmail={shipping.email}
-                      shippingName={shipping.full_name}
-                      onPaymentSuccess={handlePaymentSuccess}
-                      onPaymentError={handlePaymentError}
-                    />
-                  </Elements>
+                  {/* Payment Method Selection */}
+                  <div className="grid grid-cols-2 gap-4 mb-6">
+                    <motion.button
+                      type="button"
+                      whileHover={{ scale: 1.02 }}
+                      whileTap={{ scale: 0.98 }}
+                      onClick={() => setPaymentMethod('card')}
+                      className={`p-4 rounded-xl border-2 transition-all ${
+                        paymentMethod === 'card'
+                          ? 'border-[#3d2415] bg-[#e8d5b7]/20'
+                          : 'border-gray-200 bg-white hover:border-gray-300'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-semibold">Card</span>
+                        {paymentMethod === 'card' && <Check className="w-5 h-5 text-[#3d2415]" />}
+                      </div>
+                      <p className="text-sm text-gray-600 mt-1">Credit/Debit</p>
+                    </motion.button>
+
+                    <motion.button
+                      type="button"
+                      whileHover={{ scale: 1.02 }}
+                      whileTap={{ scale: 0.98 }}
+                      onClick={() => setPaymentMethod('wallet')}
+                      disabled={!wallet}
+                      className={`p-4 rounded-xl border-2 transition-all disabled:opacity-50 disabled:cursor-not-allowed ${
+                        paymentMethod === 'wallet'
+                          ? 'border-[#3d2415] bg-[#e8d5b7]/20'
+                          : 'border-gray-200 bg-white hover:border-gray-300'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-semibold">Wallet</span>
+                        {paymentMethod === 'wallet' && <Check className="w-5 h-5 text-[#3d2415]" />}
+                      </div>
+                      <p className="text-sm text-gray-600 mt-1">${wallet?.balance?.toFixed(2) || '0.00'}</p>
+                    </motion.button>
+                  </div>
+
+                  {/* Wallet Payment */}
+                  {paymentMethod === 'wallet' && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="p-4 bg-gray-50 rounded-xl mb-6 space-y-4"
+                    >
+                      <div className="p-4 bg-white rounded-lg space-y-2">
+                        <div className="flex justify-between text-sm">
+                          <span className="text-gray-600">Wallet Balance</span>
+                          <span className="font-semibold">${wallet?.balance?.toFixed(2) || '0.00'}</span>
+                        </div>
+                        <div className="flex justify-between text-sm">
+                          <span className="text-gray-600">Total</span>
+                          <span className="font-semibold">-${total.toFixed(2)}</span>
+                        </div>
+                        <div className="pt-2 border-t border-gray-200 flex justify-between">
+                          <span className="font-semibold">Remaining</span>
+                          <span className={`font-serif text-lg ${(wallet?.balance || 0) >= total ? 'text-green-600' : 'text-red-600'}`}>
+                            ${Math.max(0, (wallet?.balance || 0) - total).toFixed(2)}
+                          </span>
+                        </div>
+                      </div>
+
+                      <motion.button
+                        type="button"
+                        disabled={loading || (wallet?.balance || 0) < total}
+                        whileHover={{ scale: loading ? 1 : 1.02 }}
+                        whileTap={{ scale: loading ? 1 : 0.98 }}
+                        onClick={handleWalletPayment}
+                        className="w-full py-4 bg-[#3d2415] hover:bg-[#2d1a0f] text-white rounded-xl font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center space-x-2"
+                      >
+                        <Wallet className="w-5 h-5" />
+                        <span>{loading ? 'Processing...' : `Pay $${total.toFixed(2)} with Wallet`}</span>
+                      </motion.button>
+                    </motion.div>
+                  )}
+
+                  {/* Card Payment */}
+                  {paymentMethod === 'card' && (
+                    <>
+                      <Elements stripe={stripePromise}>
+                        <StripePaymentForm
+                          total={total}
+                          orderId={user?.id}
+                          shippingEmail={shipping.email}
+                          shippingName={shipping.full_name}
+                          onPaymentSuccess={handlePaymentSuccess}
+                          onPaymentError={handlePaymentError}
+                        />
+                      </Elements>
+                    </>
+                  )}
 
                   <div className="flex items-center justify-center space-x-2 mt-4 text-xs text-gray-500">
                     <Lock className="w-3 h-3" />
@@ -306,7 +453,7 @@ export function CheckoutPage() {
               </div>
 
               {/* Order Summary */}
-              <OrderSummary cartItems={cartItems} total={total} tax={tax} getCartTotal={getCartTotal} />
+              <OrderSummary cartItems={cartItems} total={total} tax={tax} getCartTotal={getCartTotal} shippingTotal={shippingTotal} />
             </motion.div>
           )}
 
@@ -384,7 +531,7 @@ export function CheckoutPage() {
   );
 }
 
-function OrderSummary({ cartItems, total, tax, getCartTotal }) {
+function OrderSummary({ cartItems, total, tax, getCartTotal, shippingTotal }) {
   return (
     <div className="lg:col-span-1">
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 sticky top-24">
@@ -408,7 +555,7 @@ function OrderSummary({ cartItems, total, tax, getCartTotal }) {
             <span>Subtotal</span><span>${getCartTotal().toLocaleString()}</span>
           </div>
           <div className="flex justify-between text-sm text-gray-600">
-            <span>Tax (8%)</span><span>${tax.toFixed(2)}</span>
+            <span>Shipping</span><span>${shippingTotal.toFixed(2)}</span>
           </div>
           <div className="flex justify-between font-semibold text-lg pt-2 border-t border-gray-100">
             <span>Total</span>

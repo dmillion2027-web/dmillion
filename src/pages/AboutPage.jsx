@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion';
 import { About } from '../components/sections/About';
 import { Award, Users, Globe, Sparkles } from 'lucide-react';
+import { SEO } from '../components/SEO';
 
 export function AboutPage() {
   const timeline = [
@@ -18,7 +19,14 @@ export function AboutPage() {
   ];
 
   return (
-    <div className="min-h-screen pt-20">
+    <>
+      <SEO 
+        title="About Us - DMILLION Luxury Fashion Canada"
+        description="Learn about DMILLION's commitment to luxury fashion. Crafting timeless elegance with premium quality and sophisticated design. Canada's premier luxury fashion destination."
+        keywords="about DMILLION, luxury fashion brand, premium handbags Canada, designer brand story"
+        url="https://dmillionluxury.ca/about"
+      />
+      <div className="min-h-screen pt-20">
       {/* Hero Section */}
       <motion.section
         initial={{ opacity: 0 }}
@@ -108,5 +116,6 @@ export function AboutPage() {
         </div>
       </section>
     </div>
+    </>
   );
 }

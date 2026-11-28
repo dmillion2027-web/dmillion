@@ -1,6 +1,6 @@
 import { motion, AnimatePresence } from 'framer-motion';
 import { useState, useEffect, createContext, useContext, useCallback } from 'react';
-import { CheckCircle, XCircle, Info, X } from 'lucide-react';
+import { CheckCircle, XCircle, Info, X, AlertTriangle } from 'lucide-react';
 
 const ToastContext = createContext(null);
 
@@ -27,6 +27,7 @@ export function ToastProvider({ children }) {
     success: (msg) => addToast(msg, 'success'),
     error: (msg) => addToast(msg, 'error'),
     info: (msg) => addToast(msg, 'info'),
+    warning: (msg) => addToast(msg, 'warning'),
   };
 
   return (
@@ -48,6 +49,8 @@ export function ToastProvider({ children }) {
                   ? 'bg-white border-[#e8d5b7] text-black'
                   : t.type === 'error'
                   ? 'bg-white border-red-300 text-black'
+                  : t.type === 'warning'
+                  ? 'bg-white border-yellow-300 text-black'
                   : 'bg-white border-blue-200 text-black'
               }`}
             >
@@ -59,6 +62,7 @@ export function ToastProvider({ children }) {
               >
                 {t.type === 'success' && <CheckCircle className="w-5 h-5 text-green-500 flex-shrink-0" />}
                 {t.type === 'error' && <XCircle className="w-5 h-5 text-red-500 flex-shrink-0" />}
+                {t.type === 'warning' && <AlertTriangle className="w-5 h-5 text-yellow-500 flex-shrink-0" />}
                 {t.type === 'info' && <Info className="w-5 h-5 text-blue-500 flex-shrink-0" />}
               </motion.div>
 
@@ -79,7 +83,10 @@ export function ToastProvider({ children }) {
                 animate={{ scaleX: 0 }}
                 transition={{ duration: 3.5, ease: 'linear' }}
                 className={`absolute bottom-0 left-0 right-0 h-0.5 origin-left rounded-b-xl ${
-                  t.type === 'success' ? 'bg-[#e8d5b7]' : t.type === 'error' ? 'bg-red-400' : 'bg-blue-400'
+                  t.type === 'success' ? 'bg-[#e8d5b7]' : 
+                  t.type === 'error' ? 'bg-red-400' : 
+                  t.type === 'warning' ? 'bg-yellow-400' : 
+                  'bg-blue-400'
                 }`}
               />
             </motion.div>

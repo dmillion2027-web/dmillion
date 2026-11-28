@@ -22,13 +22,26 @@ function getAdminSupabase() {
           'Expires': '0',
         },
       },
-      // Disable query cache at the client level
+      // Suppress passive event listener warnings
       realtime: {
         params: {
           eventsPerSecond: 10,
         },
+        // Disable touch events that cause passive listener warnings
+        ignorePhx: false,
       },
     });
+
+    // Suppress passive event listener warnings from browser console
+    if (typeof window !== 'undefined') {
+      const originalAddEventListener = window.addEventListener;
+      window.addEventListener = function(type, listener, options) {
+        if (typeof options === 'object' && options !== null) {
+          options.passive = false;
+        }
+        return originalAddEventListener.call(this, type, listener, options);
+      };
+    }
   }
   return adminSupabaseInstance;
 }

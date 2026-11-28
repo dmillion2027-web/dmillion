@@ -1,9 +1,17 @@
 import { motion } from 'framer-motion';
 import { Collection } from '../components/sections/Collection';
+import { SEO } from '../components/SEO';
 
 export function CollectionPage() {
   return (
-    <div className="min-h-screen pt-20">
+    <>
+      <SEO 
+        title="Luxury Handbag Collection - Designer Bags Canada"
+        description="Browse our exclusive collection of luxury handbags and designer bags. Premium leather, timeless designs. Shop DMILLION's curated collection of designer handbags in Canada."
+        keywords="luxury handbag collection, designer bags Canada, premium leather handbags, luxury crossbody bags, designer tote bags, luxury clutch bags"
+        url="https://dmillionluxury.ca/collection"
+      />
+      <div className="min-h-screen pt-20">
       {/* Page Header */}
       <motion.section
         initial={{ opacity: 0 }}
@@ -46,5 +54,6 @@ export function CollectionPage() {
       {/* Collection Section */}
       <Collection />
     </div>
+    </>
   );
 }

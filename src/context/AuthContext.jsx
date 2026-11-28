@@ -29,6 +29,7 @@ export function AuthProvider({ children }) {
         expiryTimerRef.current = null;
       }
       setSessionExpiry(null);
+      localStorage.removeItem('dmillion_session_expiry');
       return;
     }
 
@@ -39,6 +40,8 @@ export function AuthProvider({ children }) {
     if (tokenExpiresAt) {
       const expiryTime = tokenExpiresAt * 1000; // Convert to milliseconds
       setSessionExpiry(expiryTime);
+      // Store expiry in localStorage so we can check it even if tab is closed
+      localStorage.setItem('dmillion_session_expiry', expiryTime.toString());
 
       // Clear existing timer
       if (expiryTimerRef.current) {
@@ -56,6 +59,7 @@ export function AuthProvider({ children }) {
           supabase.auth.signOut();
           setUser(null);
           localStorage.removeItem('dmillion_cart');
+          localStorage.removeItem('dmillion_session_expiry');
           window.dispatchEvent(new Event('session-expired'));
         }, timeUntilExpiry);
       } else {
@@ -63,12 +67,14 @@ export function AuthProvider({ children }) {
         supabase.auth.signOut();
         setUser(null);
         localStorage.removeItem('dmillion_cart');
+        localStorage.removeItem('dmillion_session_expiry');
         window.dispatchEvent(new Event('session-expired'));
       }
     } else {
       // No expiry info available, set default 24 hour expiry
       const expiryTime = new Date().getTime() + TOKEN_EXPIRATION_TIME * 1000;
       setSessionExpiry(expiryTime);
+      localStorage.setItem('dmillion_session_expiry', expiryTime.toString());
 
       if (expiryTimerRef.current) {
         clearTimeout(expiryTimerRef.current);
@@ -79,16 +85,44 @@ export function AuthProvider({ children }) {
         supabase.auth.signOut();
         setUser(null);
         localStorage.removeItem('dmillion_cart');
+        localStorage.removeItem('dmillion_session_expiry');
         window.dispatchEvent(new Event('session-expired'));
       }, TOKEN_EXPIRATION_TIME * 1000);
     }
   };
 
   useEffect(() => {
+    // Check if stored session has expired (handles tab closed scenario)
+    const checkStoredSessionExpiry = () => {
+      const storedExpiry = localStorage.getItem('dmillion_session_expiry');
+      if (storedExpiry) {
+        const expiryTime = parseInt(storedExpiry, 10);
+        const now = new Date().getTime();
+        
+        if (now > expiryTime) {
+          // Session has expired while tab was closed
+          console.log('Stored session expired, clearing auth');
+          localStorage.removeItem('dmillion_session_expiry');
+          localStorage.removeItem('dmillion_cart');
+          supabase.auth.signOut();
+          window.dispatchEvent(new Event('session-expired'));
+          return true;
+        }
+      }
+      return false;
+    };
+
     // Check active sessions and sets the user
     supabase.auth.getSession().then(({ data: { session } }) => {
-      setUser(session?.user ?? null);
-      setTokenExpiration(session);
+      // First check if stored session expired
+      const sessionExpired = checkStoredSessionExpiry();
+      
+      if (!sessionExpired) {
+        setUser(session?.user ?? null);
+        setTokenExpiration(session);
+      } else {
+        setUser(null);
+      }
       setLoading(false);
     });
 
@@ -100,6 +134,7 @@ export function AuthProvider({ children }) {
       // Clear cart from localStorage when user signs out
       if (!session) {
         localStorage.removeItem('dmillion_cart');
+        localStorage.removeItem('dmillion_session_expiry');
       }
     });
 
@@ -152,8 +187,9 @@ export function AuthProvider({ children }) {
     try {
       const { error } = await supabase.auth.signOut();
       if (error) throw error;
-      // Clear localStorage cart immediately
+      // Clear localStorage cart and session expiry immediately
       localStorage.removeItem('dmillion_cart');
+      localStorage.removeItem('dmillion_session_expiry');
       // Force a page-level cart reset by dispatching a custom event
       window.dispatchEvent(new Event('cart-clear'));
     } catch (error) {

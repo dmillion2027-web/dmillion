@@ -2,6 +2,7 @@ import { motion } from 'framer-motion';
 import { Mail, Phone, MapPin, Clock, Send, CheckCircle } from 'lucide-react';
 import { useState, useRef } from 'react';
 import emailjs from '@emailjs/browser';
+import { SEO } from '../components/SEO';
 
 // ─── EmailJS Config ───────────────────────────────────────────────
 // Try both v1.0 and v1.1 API endpoints
@@ -66,7 +67,14 @@ export function ContactPage() {
   };
 
   return (
-    <div className="min-h-screen pt-20">
+    <>
+      <SEO 
+        title="Contact Us - DMILLION Customer Service"
+        description="Get in touch with DMILLION. Customer service available. Located at 1580 Kingston Rd, Pickering, Ontario, Canada. Email: dmillion2027@gmail.com | Phone: +1-289-200-3045"
+        keywords="contact DMILLION, luxury handbag store Pickering, designer bags customer service, DMILLION location"
+        url="https://dmillionluxury.ca/contact"
+      />
+      <div className="min-h-screen pt-20">
 
       {/* Hero */}
       <motion.section
@@ -209,5 +217,6 @@ export function ContactPage() {
         </div>
       </section>
     </div>
+    </>
   );
 }

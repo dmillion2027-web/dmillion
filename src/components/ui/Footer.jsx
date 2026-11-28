@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
-import { Instagram, Facebook, Mail, Phone, MapPin } from 'lucide-react';
+import { Instagram, Facebook, Mail, Phone, MapPin, Youtube, Twitter } from 'lucide-react';
 import logo from '../../assets/images/logo.png';
 
 // TikTok SVG icon (not in lucide-react)
@@ -49,6 +49,16 @@ export function Footer() {
       url: 'https://facebook.com/dmillion2027',
       label: 'Facebook',
     },
+    {
+      icon: Youtube,
+      url: 'https://www.youtube.com/@DMillionLuxury',
+      label: 'YouTube',
+    },
+    {
+      icon: Twitter,
+      url: 'https://x.com/DMillionLuxury',
+      label: 'Twitter',
+    },
   ];
 
   const contactInfo = [
@@ -75,7 +85,7 @@ export function Footer() {
             <p className="text-gray-400 text-xs sm:text-sm leading-relaxed mb-4 sm:mb-6">
               Luxury. Class. DMILLION.
               <br /><br />
-              Crafting timeless elegance since 2010. Each piece tells a story of
+              Crafting timeless elegance. Each piece tells a story of
               exceptional quality and sophisticated design.
             </p>
 

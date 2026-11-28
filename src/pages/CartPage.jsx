@@ -12,8 +12,9 @@ export function CartPage() {
   const [discount, setDiscount] = useState(0);
   const [promoMsg, setPromoMsg] = useState('');
 
-  const tax = getCartTotal() * 0.08;
-  const total = getCartTotal() - discount + tax;
+  // Calculate total shipping from all items in cart
+  const shippingTotal = cartItems.reduce((total, item) => total + (parseFloat(item.shipping_fee || 0)), 0);
+  const total = getCartTotal() - discount + shippingTotal;
 
   const handleApplyPromo = () => {
     if (promoCode.toLowerCase() === 'dmillion10') {
@@ -158,11 +159,7 @@ export function CartPage() {
                 )}
                 <div className="flex justify-between text-gray-600">
                   <span>Shipping</span>
-                  <span className="text-green-600 font-semibold">Free</span>
-                </div>
-                <div className="flex justify-between text-gray-600">
-                  <span>Tax (8%)</span>
-                  <span>${tax.toFixed(2)}</span>
+                  <span>${shippingTotal.toFixed(2)}</span>
                 </div>
                 <div className="border-t border-gray-200 pt-3">
                   <div className="flex justify-between items-center">
@@ -187,7 +184,7 @@ export function CartPage() {
 
               {/* Trust Badges */}
               <div className="mt-6 pt-6 border-t border-gray-200 space-y-2 text-sm text-gray-600">
-                {['Secure checkout', 'Free shipping & returns', '2-year warranty'].map(t => (
+                {['Secure checkout', '2-year warranty'].map(t => (
                   <div key={t} className="flex items-center space-x-2">
                     <div className="w-2 h-2 bg-[#e8d5b7] rounded-full"></div>
                     <span>{t}</span>

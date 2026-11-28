@@ -8,7 +8,7 @@ import { useWishlist } from '../context/WishlistContext';
 import { 
   User, Package, Heart, MapPin, CreditCard, 
   Settings, LogOut, ShoppingBag, Clock, Plus,
-  Trash2, CheckCircle, Truck, Box, Home, Edit2, X, Check
+  Trash2, CheckCircle, Truck, Box, Home, Edit2, X, Check, Wallet, Mail, Inbox
 } from 'lucide-react';
 export function DashboardPage() {
   const { user, signOut } = useAuth();
@@ -52,10 +52,16 @@ export function DashboardPage() {
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [deleteAccountError, setDeleteAccountError] = useState('');
 
+  // Messages/Inbox state
+  const [messages, setMessages] = useState([]);
+  const [messagesLoading, setMessagesLoading] = useState(true);
+  const [selectedMessage, setSelectedMessage] = useState(null);
+
   useEffect(() => {
     if (!user) { navigate('/login'); return; }
     fetchOrders();
     fetchAddresses();
+    fetchMessages();
 
     // Real-time orders - detect status changes
     const ordersSub = supabase
@@ -128,6 +134,50 @@ export function DashboardPage() {
     } catch (err) {
       setAddresses([]);
     } finally { setAddressesLoading(false); }
+  };
+
+  const fetchMessages = async () => {
+    if (!user) return;
+    try {
+      setMessagesLoading(true);
+      const { data, error } = await supabase
+        .from('messages')
+        .select('*')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      setMessages(data || []);
+    } catch (err) {
+      console.error('Fetch messages error:', err);
+      setMessages([]);
+    } finally {
+      setMessagesLoading(false);
+    }
+  };
+
+  const handleMarkAsRead = async (messageId) => {
+    try {
+      await supabase
+        .from('messages')
+        .update({ status: 'read', read_at: new Date().toISOString() })
+        .eq('id', messageId);
+      setMessages(prev => prev.map(m => m.id === messageId ? { ...m, status: 'read', read_at: new Date().toISOString() } : m));
+    } catch (err) {
+      console.error('Mark as read error:', err);
+    }
+  };
+
+  const handleDeleteMessage = async (messageId) => {
+    try {
+      await supabase
+        .from('messages')
+        .update({ status: 'archived' })
+        .eq('id', messageId);
+      setMessages(prev => prev.filter(m => m.id !== messageId));
+      setSelectedMessage(null);
+    } catch (err) {
+      console.error('Delete message error:', err);
+    }
   };
 
   const handleSaveAddress = async (e) => {
@@ -259,6 +309,8 @@ export function DashboardPage() {
       // Optimistic update
       setOrders(prev => prev.map(o => o.id === orderId ? { ...o, status: 'cancelled' } : o));
       setCancelConfirm(null);
+      // Force refetch after short delay to ensure consistency
+      setTimeout(() => fetchOrders(), 300);
     } catch (err) {
       console.error('Cancel order error:', err);
     } finally {
@@ -280,8 +332,9 @@ export function DashboardPage() {
     { id: 'overview', label: 'Overview', icon: User },
     { id: 'orders', label: 'My Orders', icon: Package },
     { id: 'wishlist', label: 'Wishlist', icon: Heart },
+    { id: 'wallet', label: 'My Wallet', icon: Wallet, link: '/wallet' },
     { id: 'addresses', label: 'Addresses', icon: MapPin },
-    { id: 'payment', label: 'Payment Methods', icon: CreditCard },
+    { id: 'inbox', label: 'Inbox', icon: Inbox },
     { id: 'settings', label: 'Account Settings', icon: Settings },
   ];
 
@@ -347,7 +400,16 @@ export function DashboardPage() {
             <div className="bg-white rounded-lg shadow-md p-4 sm:p-6">
               <h3 className="text-sm sm:text-lg font-serif mb-3 sm:mb-4">Dashboard Menu</h3>
               <nav className="space-y-1 sm:space-y-2">
-                {menuItems.map((item) => (
+                {menuItems.map((item) => item.link ? (
+                  <Link key={item.id} to={item.link} className="block">
+                    <motion.div
+                      whileHover={{ x: 4 }} whileTap={{ scale: 0.97 }}
+                      className="w-full flex items-center space-x-2 sm:space-x-3 px-3 sm:px-4 py-2 sm:py-3 rounded-lg transition-colors text-xs sm:text-sm text-gray-700 hover:bg-stone-50">
+                      <item.icon className="w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0" />
+                      <span className="font-medium">{item.label}</span>
+                    </motion.div>
+                  </Link>
+                ) : (
                   <motion.button key={item.id} onClick={() => setActiveTab(item.id)}
                     whileHover={{ x: 4 }} whileTap={{ scale: 0.97 }}
                     className={`w-full flex items-center space-x-2 sm:space-x-3 px-3 sm:px-4 py-2 sm:py-3 rounded-lg transition-colors text-xs sm:text-sm ${activeTab === item.id ? 'bg-[#e8d5b7] text-black' : 'text-gray-700 hover:bg-stone-50'}`}>
@@ -719,17 +781,124 @@ export function DashboardPage() {
                   </motion.div>
                 )}
 
-                {/* PAYMENT */}
-                {activeTab === 'payment' && (
-                  <motion.div key="payment" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
-                    <h2 className="text-base sm:text-2xl font-serif mb-4 sm:mb-6">Payment Methods</h2>
-                    <div className="border border-gray-200 rounded-lg p-6 sm:p-8 text-center">
-                      <motion.div animate={{ rotateY: [0, 180, 360] }} transition={{ duration: 3, repeat: Infinity }}>
-                        <CreditCard className="w-12 h-12 sm:w-16 sm:h-16 text-gray-300 mx-auto mb-3 sm:mb-4" />
-                      </motion.div>
-                      <p className="text-xs sm:text-base text-gray-600 mb-1 sm:mb-2">Payment methods coming soon</p>
-                      <p className="text-[10px] sm:text-sm text-gray-400">We're working on integrating secure payment options.</p>
-                    </div>
+                {/* INBOX / MESSAGES */}
+                {activeTab === 'inbox' && (
+                  <motion.div key="inbox" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
+                    <h2 className="text-base sm:text-2xl font-serif mb-4 sm:mb-6">Inbox</h2>
+                    
+                    {messagesLoading ? (
+                      <div className="flex items-center justify-center py-12">
+                        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-black"></div>
+                      </div>
+                    ) : messages.length === 0 ? (
+                      <div className="text-center py-12 border border-gray-200 rounded-lg bg-gray-50">
+                        <div className="w-16 h-16 bg-gray-200 rounded-full flex items-center justify-center mx-auto mb-4">
+                          <Inbox className="w-8 h-8 text-gray-400" />
+                        </div>
+                        <p className="text-gray-600 mb-2">No messages yet</p>
+                        <p className="text-sm text-gray-400">Order confirmations and updates will appear here</p>
+                      </div>
+                    ) : (
+                      <div className="grid lg:grid-cols-3 gap-4">
+                        {/* Messages List */}
+                        <div className="lg:col-span-1 space-y-2 max-h-[600px] overflow-y-auto">
+                          {messages.map((msg) => (
+                            <motion.div
+                              key={msg.id}
+                              whileHover={{ x: 4 }}
+                              onClick={() => { setSelectedMessage(msg); if (msg.status === 'unread') handleMarkAsRead(msg.id); }}
+                              className={`p-4 border rounded-lg cursor-pointer transition-all ${
+                                selectedMessage?.id === msg.id 
+                                  ? 'border-[#e8d5b7] bg-[#e8d5b7]/10' 
+                                  : msg.status === 'unread'
+                                  ? 'border-blue-200 bg-blue-50/50'
+                                  : 'border-gray-200 bg-white hover:bg-gray-50'
+                              }`}
+                            >
+                              <div className="flex items-start justify-between mb-2">
+                                <div className="flex items-center space-x-2">
+                                  {msg.type === 'order_confirmation' && <Package className="w-4 h-4 text-green-600" />}
+                                  {msg.type === 'order_update' && <Truck className="w-4 h-4 text-blue-600" />}
+                                  {msg.type === 'refund' && <CheckCircle className="w-4 h-4 text-purple-600" />}
+                                  {msg.type === 'system' && <Mail className="w-4 h-4 text-gray-600" />}
+                                  {msg.status === 'unread' && <div className="w-2 h-2 bg-blue-500 rounded-full"></div>}
+                                </div>
+                                <span className="text-xs text-gray-400">
+                                  {new Date(msg.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                                </span>
+                              </div>
+                              <p className={`text-sm font-medium mb-1 truncate ${msg.status === 'unread' ? 'font-semibold' : ''}`}>
+                                {msg.subject}
+                              </p>
+                              <p className="text-xs text-gray-500 line-clamp-2">{msg.message}</p>
+                            </motion.div>
+                          ))}
+                        </div>
+
+                        {/* Message Detail */}
+                        <div className="lg:col-span-2">
+                          {selectedMessage ? (
+                            <motion.div
+                              initial={{ opacity: 0, x: 20 }}
+                              animate={{ opacity: 1, x: 0 }}
+                              className="border border-gray-200 rounded-lg p-6 bg-white"
+                            >
+                              <div className="flex items-start justify-between mb-4">
+                                <div className="flex items-center space-x-3">
+                                  <div className={`w-10 h-10 rounded-full flex items-center justify-center ${
+                                    selectedMessage.type === 'order_confirmation' ? 'bg-green-100' :
+                                    selectedMessage.type === 'order_update' ? 'bg-blue-100' :
+                                    selectedMessage.type === 'refund' ? 'bg-purple-100' : 'bg-gray-100'
+                                  }`}>
+                                    {selectedMessage.type === 'order_confirmation' && <Package className="w-5 h-5 text-green-600" />}
+                                    {selectedMessage.type === 'order_update' && <Truck className="w-5 h-5 text-blue-600" />}
+                                    {selectedMessage.type === 'refund' && <CheckCircle className="w-5 h-5 text-purple-600" />}
+                                    {selectedMessage.type === 'system' && <Mail className="w-5 h-5 text-gray-600" />}
+                                  </div>
+                                  <div>
+                                    <h3 className="font-semibold text-lg">{selectedMessage.subject}</h3>
+                                    <p className="text-xs text-gray-500">
+                                      {new Date(selectedMessage.created_at).toLocaleString('en-US', {
+                                        month: 'long', day: 'numeric', year: 'numeric',
+                                        hour: '2-digit', minute: '2-digit'
+                                      })}
+                                    </p>
+                                  </div>
+                                </div>
+                                <button
+                                  onClick={() => handleDeleteMessage(selectedMessage.id)}
+                                  className="p-2 hover:bg-red-50 rounded-lg transition-colors text-red-600"
+                                >
+                                  <Trash2 className="w-5 h-5" />
+                                </button>
+                              </div>
+
+                              <div className="border-t border-gray-200 pt-4">
+                                <p className="text-gray-700 whitespace-pre-line leading-relaxed">{selectedMessage.message}</p>
+                                
+                                {/* Order Link */}
+                                {selectedMessage.order_id && (
+                                  <motion.button
+                                    whileHover={{ scale: 1.02 }}
+                                    whileTap={{ scale: 0.98 }}
+                                    onClick={() => setActiveTab('orders')}
+                                    className="mt-6 px-6 py-3 bg-[#3d2415] hover:bg-[#2d1a0f] text-white rounded-lg font-medium transition-colors flex items-center space-x-2"
+                                  >
+                                    <Package className="w-4 h-4" />
+                                    <span>View Order Details</span>
+                                  </motion.button>
+                                )}
+                              </div>
+                            </motion.div>
+                          ) : (
+                            <div className="border border-gray-200 rounded-lg p-12 bg-gray-50 text-center">
+                              <Mail className="w-16 h-16 text-gray-300 mx-auto mb-4" />
+                              <p className="text-gray-500">Select a message to read</p>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
                   </motion.div>
                 )}
 
