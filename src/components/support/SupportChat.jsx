@@ -21,12 +21,107 @@ export function SupportChat({ userId, userName }) {
     scrollToBottom();
   }, [messages]);
 
-  // Initialize conversation
+  // Initialize conversation or restore existing one
   useEffect(() => {
     if (isOpen && !conversationId) {
-      createConversation();
+      // Check if there's an active conversation for this user
+      restoreOrCreateConversation();
     }
   }, [isOpen]);
+
+  const restoreOrCreateConversation = async () => {
+    try {
+      const guestId = userId || 'guest-' + Date.now();
+      
+      // Try to find an existing active conversation
+      const { data: existingConv, error: searchError } = await supabase
+        .from('support_conversations')
+        .select('*')
+        .eq('user_id', guestId)
+        .eq('status', 'active')
+        .order('updated_at', { ascending: false })
+        .limit(1);
+
+      if (!searchError && existingConv && existingConv.length > 0) {
+        // Restore existing conversation
+        setConversationId(existingConv[0].id);
+        setAdminTakeover(!existingConv[0].handled_by_ai);
+        
+        // Fetch existing messages
+        const { data: msgs } = await supabase
+          .from('support_messages')
+          .select('*')
+          .eq('conversation_id', existingConv[0].id)
+          .order('timestamp', { ascending: true });
+
+        const restoredMessages = (msgs || []).map((msg) => ({
+          id: msg.id,
+          role: msg.sender_role,
+          content: msg.content,
+          timestamp: new Date(msg.timestamp),
+        }));
+
+        setMessages(restoredMessages);
+      } else {
+        // Create new conversation
+        createConversation();
+      }
+    } catch (err) {
+      console.error('Error restoring conversation:', err);
+      createConversation();
+    }
+  };
+
+  // Poll for new messages from admin every 3 seconds
+  useEffect(() => {
+    if (conversationId && isOpen) {
+      const interval = setInterval(() => {
+        fetchMessagesFromDb();
+      }, 3000);
+      return () => clearInterval(interval);
+    }
+  }, [conversationId, isOpen]);
+
+  const fetchMessagesFromDb = async () => {
+    if (!conversationId) return;
+    
+    try {
+      const { data, error } = await supabase
+        .from('support_messages')
+        .select('*')
+        .eq('conversation_id', conversationId)
+        .order('timestamp', { ascending: true });
+
+      if (error) throw error;
+
+      // Convert DB messages to local format
+      const dbMessages = (data || []).map((msg) => ({
+        id: msg.id,
+        role: msg.sender_role, // 'user', 'assistant', or 'admin'
+        content: msg.content,
+        timestamp: new Date(msg.timestamp),
+      }));
+
+      // Check if admin has taken over
+      const { data: convData } = await supabase
+        .from('support_conversations')
+        .select('handled_by_ai, admin_id')
+        .eq('id', conversationId)
+        .single();
+
+      if (convData && !convData.handled_by_ai) {
+        setAdminTakeover(true);
+      }
+
+      // Only update messages if we're not currently loading (AI is responding)
+      // This prevents wiping out messages while AI is typing
+      if (!loading) {
+        setMessages(dbMessages);
+      }
+    } catch (err) {
+      console.error('Error fetching messages:', err);
+    }
+  };
 
   const createConversation = async () => {
     try {
@@ -98,7 +193,7 @@ export function SupportChat({ userId, userName }) {
             'Authorization': `Bearer ${import.meta.env.VITE_GROQ_API_KEY}`,
           },
           body: JSON.stringify({
-            model: 'mixtral-8x7b-32768', // This is the correct Groq model
+            model: 'openai/gpt-oss-120b', // GPT OSS 120B - 500 tokens/sec, free tier
             messages: [
               {
                 role: 'system',
