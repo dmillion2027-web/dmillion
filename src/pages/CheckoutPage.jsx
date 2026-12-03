@@ -100,16 +100,30 @@ export function CheckoutPage() {
 
     setLoading(true);
     try {
-      // Deduct from wallet
-      const { data, error } = await adminSupabase.rpc('update_wallet_balance', {
-        p_user_id: user.id,
-        p_amount: -total,
-        p_type: 'purchase',
-        p_description: `Order payment - $${total.toFixed(2)}`,
-        p_reference_id: `ORDER-${Date.now()}`
-      });
+      // Calculate new balance
+      const newBalance = wallet.balance - total;
 
-      if (error) throw error;
+      // Update wallet balance
+      const { error: updateError } = await adminSupabase
+        .from('wallets')
+        .update({ balance: newBalance })
+        .eq('id', wallet.id);
+
+      if (updateError) throw updateError;
+
+      // Create transaction record
+      const { error: transactionError } = await adminSupabase
+        .from('wallet_transactions')
+        .insert([{
+          wallet_id: wallet.id,
+          user_id: user.id,
+          type: 'purchase',
+          amount: total,
+          description: `Order #${tracking}`,
+          balance_after: newBalance
+        }]);
+
+      if (transactionError) throw transactionError;
 
       // Treat as successful payment
       await handlePaymentSuccess({
@@ -171,9 +185,9 @@ export function CheckoutPage() {
         }
       }
 
-      // Send order confirmation email
+      // Send order confirmation email via PHP endpoint
       try {
-        const emailResponse = await fetch('/api/send-email-smtp.php', {
+        await fetch('/api/send-email.php', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -183,22 +197,11 @@ export function CheckoutPage() {
             order_total: `$${total.toFixed(2)}`,
             shipping_address: `${shipping.address_line1}, ${shipping.city}, ${shipping.country}`,
             order_items: cartItems.map(item => `${item.name} x${item.quantity}`).join(', '),
-            contact_email: 'dmillion2027@gmail.com',
           })
         });
-
-        if (emailResponse.ok) {
-          console.log('✅ Order confirmation email sent!');
-        } else {
-          console.error('Email failed:', await emailResponse.json());
-        }
       } catch (emailErr) {
         console.error('Email error:', emailErr);
-        // Email error is not critical - inbox message will be created by trigger
       }
-
-      // The inbox message will be automatically created by the database trigger
-      // when the order is inserted
 
       setOrderData({ ...order, tracking_number: tracking });
       clearCart();

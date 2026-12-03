@@ -4,11 +4,13 @@ import {
   LayoutDashboard, Package, PlusCircle, LogOut, ShoppingBag,
   Trash2, Edit, Image, X, Check, AlertCircle, Upload,
   Truck, Clock, CheckCircle, Box, Users, RefreshCw,
-  BarChart2, TrendingUp, DollarSign, ShoppingCart, ArrowUp, ArrowDown, Menu
+  BarChart2, TrendingUp, DollarSign, ShoppingCart, ArrowUp, ArrowDown, Menu,
+  MessageSquare
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { adminSupabase } from '../lib/adminSupabase';
 import { AdminAnalytics } from './AdminAnalytics';
+import { AdminSupport } from './AdminSupport';
 import { ProductQRCode } from '../../components/ui/ProductQRCode';
 
 const TABS = [
@@ -16,6 +18,7 @@ const TABS = [
   { id: 'analytics', label: 'Analytics', icon: BarChart2 },
   { id: 'orders', label: 'Orders', icon: Truck },
   { id: 'products', label: 'Products', icon: Package },
+  { id: 'support', label: 'Support', icon: MessageSquare },
   { id: 'subscribers', label: 'Subscribers', icon: Users },
   { id: 'add', label: 'Add Product', icon: PlusCircle },
 ];
@@ -1232,6 +1235,13 @@ export function AdminDashboard({ user, onLogout }) {
                     ))}
                   </div>
                 )}
+              </motion.div>
+            )}
+
+            {/* SUPPORT TAB */}
+            {activeTab === 'support' && (
+              <motion.div key="support" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
+                <AdminSupport adminUser={user} />
               </motion.div>
             )}
 

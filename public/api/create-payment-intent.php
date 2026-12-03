@@ -22,11 +22,13 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 $input = json_decode(file_get_contents('php://input'), true);
 
 $amount = floatval($input['amount'] ?? 0);
+$userId = $input['user_id'] ?? '';
+$type = $input['type'] ?? 'order'; // 'order' or 'wallet_topup'
 $orderId = $input['orderId'] ?? '';
 $customerEmail = $input['customerEmail'] ?? '';
 $customerName = $input['customerName'] ?? '';
 
-error_log("💰 Payment Intent Request: amount=$amount, orderId=$orderId");
+error_log("💰 Payment Intent Request: amount=$amount, type=$type, userId=$userId");
 
 // Validate amount
 if (!$amount || $amount < 0.50) {
@@ -88,10 +90,12 @@ try {
     $postData = http_build_query([
         'amount' => $amountInCents,
         'currency' => 'usd',
+        'metadata[type]' => $type,
+        'metadata[userId]' => $userId,
         'metadata[orderId]' => $orderId,
         'metadata[customerEmail]' => $customerEmail,
         'metadata[customerName]' => $customerName,
-        'description' => "DMILLION Order #$orderId",
+        'description' => $type === 'wallet_topup' ? "Wallet Top-up - $" . $amount : "DMILLION Order #$orderId",
     ]);
     
     // Make request to Stripe API

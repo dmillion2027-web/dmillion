@@ -300,15 +300,19 @@ export function DashboardPage() {
 
   const handleCancelOrder = async (orderId) => {    setCancellingOrderId(orderId);
     try {
+      // Delete the order completely from database
       const { error } = await supabase
         .from('orders')
-        .update({ status: 'cancelled', updated_at: new Date().toISOString() })
+        .delete()
         .eq('id', orderId)
         .eq('user_id', user.id);
+      
       if (error) throw error;
-      // Optimistic update
-      setOrders(prev => prev.map(o => o.id === orderId ? { ...o, status: 'cancelled' } : o));
+      
+      // Remove from local state
+      setOrders(prev => prev.filter(o => o.id !== orderId));
       setCancelConfirm(null);
+      
       // Force refetch after short delay to ensure consistency
       setTimeout(() => fetchOrders(), 300);
     } catch (err) {

@@ -1,0 +1,1 @@
+const fs = require('fs'); echo const path = 'src/pages/DashboardLayout.jsx'; echo let content = fs.readFileSync(path, 'utf8'); echo content = content.replace('  // Redirect handled in useEffect below', '  useEffect((') => { if (!user') navigate(''/login''); }, [user, navigate]'); //Redirect''); echo fs.writeFileSync(path, content, 'utf8'); echo console.log('Fixed!'); 

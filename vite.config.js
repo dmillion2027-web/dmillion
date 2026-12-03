@@ -18,4 +18,7 @@ export default defineConfig({
       },
     },
   },
+  optimizeDeps: {
+    include: ['@supabase/supabase-js', 'react', 'react-dom'],
+  },
 })

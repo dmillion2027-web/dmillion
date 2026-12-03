@@ -1,8 +1,9 @@
 import { motion, AnimatePresence } from 'framer-motion';
-import { ShoppingBag, Menu, X, User } from 'lucide-react';
+import { ShoppingBag, Menu, X, User, Bell } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { supabase } from '../../lib/supabase';
 import logo from '../../assets/images/logo.png';
 
 export function Header({ cartItemCount = 0 }) {
@@ -10,6 +11,7 @@ export function Header({ cartItemCount = 0 }) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const location = useLocation();
   const { user } = useAuth();
+  const [unreadCount, setUnreadCount] = useState(0);
   
   // Check if we're on the homepage
   const isHomePage = location.pathname === '/';
@@ -20,6 +22,26 @@ export function Header({ cartItemCount = 0 }) {
     { name: 'About', path: '/about' },
     { name: 'Contact', path: '/contact' },
   ];
+
+  useEffect(() => {
+    if (!user) { setUnreadCount(0); return; }
+    const fetchUnread = async () => {
+      console.log("[Header] Fetching unread count for user:", user?.id);
+      const { count } = await supabase.from("messages").select("*", { count: "exact", head: true }).eq("user_id", user.id).eq("status", "unread");
+      console.log("[Header] Unread count:", count || 0);
+      setUnreadCount(count || 0);
+    };
+    fetchUnread();
+    console.log("[Header] Setting up real-time subscription...");
+    
+    // Polling backup - check every 10 seconds
+    const interval = setInterval(fetchUnread, 10000);
+    const ch = supabase.channel("header-messages-"+user.id).on("postgres_changes",{event:"*",schema:"public",table:"messages",filter:"user_id=eq."+user.id},() => { console.log("[Header] Real-time update triggered!"); fetchUnread(); }).subscribe();
+    return () => {
+      clearInterval(interval);
+      supabase.removeChannel(ch);
+    };
+  }, [user]);
 
   // Handle scroll effect
   useEffect(() => {
@@ -60,13 +82,13 @@ export function Header({ cartItemCount = 0 }) {
           <div className="flex items-center justify-between">
             
             {/* Logo */}
-            <Link to="/" className="flex items-center space-x-2 sm:space-x-3 group">
-              <img src={logo} alt="DMILLION Logo" className="h-14 sm:h-16 md:h-20 w-auto object-contain" />
+            <Link to="/" className="flex items-center space-x-1.5 sm:space-x-3 group">
+              <img src={logo} alt="DMILLION Logo" className="h-10 sm:h-16 md:h-20 w-auto object-contain" />
               <div>
-                <h3 className="text-sm sm:text-base font-serif tracking-wider text-white">
+                <h3 className="text-xs sm:text-base md:text-lg font-serif tracking-widest text-white">
                   DMILLION
                 </h3>
-                <p className="text-[10px] sm:text-[11px] tracking-[0.2em] text-gray-300 font-medium" style={{ fontFamily: "'Playfair Display', serif" }}>
+                <p className="hidden sm:block text-[10px] sm:text-[11px] tracking-[0.2em] text-gray-300 font-medium" style={{ fontFamily: "'Playfair Display', serif" }}>
                   Luxury Fashion
                 </p>
               </div>
@@ -90,16 +112,19 @@ export function Header({ cartItemCount = 0 }) {
               
               {/* User Dashboard - Show if logged in */}
               {user && (
+                <>
+                <Link to="/dashboard/inbox" className="hidden md:block relative">
+                  <motion.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} className="p-1.5 sm:p-2 text-white hover:text-[#e8d5b7] transition-colors" aria-label="Inbox">
+                    <Bell className="w-4 h-4 sm:w-5 sm:h-5" />
+                    {unreadCount > 0 && (<span className="absolute -top-1 -right-1 bg-red-500 text-white text-[9px] w-4 h-4 rounded-full flex items-center justify-center font-bold">{unreadCount > 9 ? "9+" : unreadCount}</span>)}
+                  </motion.button>
+                </Link>
                 <Link to="/dashboard" className="hidden md:block">
-                  <motion.button
-                    whileHover={{ scale: 1.05 }}
-                    whileTap={{ scale: 0.95 }}
-                    className="p-1.5 sm:p-2 text-white hover:text-[#e8d5b7] transition-colors"
-                    aria-label="Dashboard"
-                  >
+                  <motion.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} className="p-1.5 sm:p-2 text-white hover:text-[#e8d5b7] transition-colors" aria-label="Dashboard">
                     <User className="w-4 h-4 sm:w-5 sm:h-5" />
                   </motion.button>
                 </Link>
+                </>
               )}
 
               {/* Shop Now Button - Desktop - Show if not logged in */}
@@ -132,6 +157,18 @@ export function Header({ cartItemCount = 0 }) {
                       {cartItemCount > 9 ? '9+' : cartItemCount}
                     </motion.span>
                   </motion.button>
+                </Link>
+              )}
+
+                {/* Bell icon on mobile - show if logged in */}
+              {user && (
+                <Link to="/dashboard/inbox" className="md:hidden relative p-1.5 sm:p-2 text-white hover:text-[#e8d5b7] transition-colors">
+                  <Bell className="w-5 h-5 sm:w-6 sm:h-6" />
+                  {unreadCount > 0 && (
+                    <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 bg-red-500 text-white text-[9px] rounded-full flex items-center justify-center font-bold px-0.5">
+                      {unreadCount > 9 ? "9+" : unreadCount}
+                    </span>
+                  )}
                 </Link>
               )}
 
@@ -207,6 +244,7 @@ export function Header({ cartItemCount = 0 }) {
                         </Link>
                       </motion.li>
                     ))}
+
                   </ul>
                 </nav>
 

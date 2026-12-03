@@ -1,19 +1,15 @@
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { useAuth } from '../../context/AuthContext';
 import { useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import { Link } from 'react-router-dom';
-import { 
-  Package, Truck, Box, CheckCircle, Clock, X, AlertTriangle
-} from 'lucide-react';
+import { Package, Truck, Box, CheckCircle, Clock } from 'lucide-react';
 
 export function DashboardOrders() {
   const { user } = useAuth();
   const [orders, setOrders] = useState([]);
   const [ordersLoading, setOrdersLoading] = useState(true);
   const [statusChanged, setStatusChanged] = useState(null);
-  const [cancellingOrderId, setCancellingOrderId] = useState(null);
-  const [cancelConfirm, setCancelConfirm] = useState(null);
 
   useEffect(() => {
     if (!user) return;
@@ -40,14 +36,8 @@ export function DashboardOrders() {
         { event: 'INSERT', schema: 'public', table: 'orders', filter: `user_id=eq.${user.id}` },
         () => fetchOrders()
       )
-      .on(
-        'postgres_changes',
-        { event: 'DELETE', schema: 'public', table: 'orders', filter: `user_id=eq.${user.id}` },
-        () => fetchOrders()
-      )
       .subscribe();
 
-    // Cleanup subscription on unmount
     return () => {
       supabase.removeChannel(ordersSub);
     };
@@ -72,28 +62,6 @@ export function DashboardOrders() {
     }
   };
 
-  const handleCancelOrder = async (orderId) => {
-    setCancellingOrderId(orderId);
-    try {
-      const { error } = await supabase
-        .from('orders')
-        .update({ status: 'cancelled', updated_at: new Date().toISOString() })
-        .eq('id', orderId)
-        .eq('user_id', user.id);
-      if (error) throw error;
-      setOrders(prev =>
-        prev.map(o => o.id === orderId ? { ...o, status: 'cancelled' } : o)
-      );
-      setCancelConfirm(null);
-      // Force refetch after short delay to ensure real-time consistency
-      setTimeout(() => fetchOrders(), 300);
-    } catch (err) {
-      console.error('Cancel order error:', err);
-    } finally {
-      setCancellingOrderId(null);
-    }
-  };
-
   const getOrderStatusSteps = (status) => {
     const steps = ['pending', 'processing', 'shipped', 'delivered'];
     const currentIdx = steps.indexOf(status);
@@ -102,56 +70,6 @@ export function DashboardOrders() {
 
   return (
     <div>
-      {/* Cancel Confirm Modal */}
-      <AnimatePresence>
-        {cancelConfirm && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center px-4"
-          >
-            <motion.div
-              initial={{ scale: 0.9 }}
-              animate={{ scale: 1 }}
-              exit={{ scale: 0.9 }}
-              className="bg-white rounded-2xl p-8 shadow-2xl max-w-sm w-full"
-            >
-              <div className="text-center mb-6">
-                <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <AlertTriangle className="w-8 h-8 text-red-500" />
-                </div>
-                <h3 className="text-xl font-semibold mb-2">Cancel Order?</h3>
-                <p className="text-gray-600 text-sm">
-                  This cannot be undone. Your order will be cancelled immediately.
-                </p>
-              </div>
-              <div className="flex space-x-3">
-                <button
-                  onClick={() => setCancelConfirm(null)}
-                  className="flex-1 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 text-sm font-medium"
-                >
-                  Keep Order
-                </button>
-                <motion.button
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                  onClick={() => handleCancelOrder(cancelConfirm)}
-                  disabled={cancellingOrderId === cancelConfirm}
-                  className="flex-1 px-4 py-2 bg-red-500 hover:bg-red-600 text-white rounded-lg text-sm font-medium disabled:opacity-50 flex items-center justify-center"
-                >
-                  {cancellingOrderId === cancelConfirm ? (
-                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  ) : (
-                    'Yes, Cancel'
-                  )}
-                </motion.button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
       <div className="flex items-center justify-between mb-6">
         <h2 className="text-lg sm:text-2xl font-serif">My Orders</h2>
         <div className="flex items-center space-x-2 text-xs text-gray-500">
@@ -243,17 +161,6 @@ export function DashboardOrders() {
                   <p className="text-lg font-serif">
                     ${parseFloat(order.total_amount).toLocaleString()}
                   </p>
-                  {(order.status === 'pending' || order.status === 'processing') && (
-                    <motion.button
-                      whileHover={{ scale: 1.05 }}
-                      whileTap={{ scale: 0.95 }}
-                      onClick={() => setCancelConfirm(order.id)}
-                      className="flex items-center space-x-1 px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-500 rounded-lg text-xs font-medium border border-red-200"
-                    >
-                      <X className="w-3 h-3" />
-                      <span>Cancel Order</span>
-                    </motion.button>
-                  )}
                 </div>
               </div>
 

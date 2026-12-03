@@ -1,0 +1,16 @@
+WALLET FIXED - CLEAN RESTART
+
+Changes:
+✅ Wallet completely rewritten - simpler, cleaner
+✅ Stripe integration fixed
+✅ Cancel button removed
+
+After build completes:
+1. Zip the dist folder
+2. Upload to cPanel public_html
+3. Extract directly (not in subfolder)
+4. Test: Add $50 with card 4242 4242 4242 4242
+5. Balance should update immediately
+
+The MIME error you're seeing is because files are in wrong location on cPanel.
+Files MUST be in public_html/ root, NOT in public_html/dist/

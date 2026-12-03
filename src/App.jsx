@@ -1,6 +1,6 @@
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { CartProvider } from './context/CartContext';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { WishlistProvider } from './context/WishlistContext';
 import { ToastProvider } from './components/ui/Toast';
 import { CustomCursor } from './components/ui/CustomCursor';
@@ -8,6 +8,7 @@ import { Header } from './components/ui/Header';
 import { Footer } from './components/ui/Footer';
 import { SchemaMarkup } from './components/SchemaMarkup';
 import { SessionManager } from './components/SessionManager';
+import { SupportChat } from './components/support/SupportChat';
 import { Home } from './pages/Home';
 import { CollectionPage } from './pages/CollectionPage';
 import { AboutPage } from './pages/AboutPage';
@@ -25,11 +26,13 @@ import { DashboardAddresses } from './pages/dashboard/DashboardAddresses';
 import { DashboardInbox } from './pages/dashboard/DashboardInbox';
 import { DashboardSettings } from './pages/dashboard/DashboardSettings';
 import { CheckoutPage } from './pages/CheckoutPage';
+import { PaymentSuccessPage } from './pages/PaymentSuccessPage';
 import { useCart } from './context/CartContext';
 import './App.css';
 
 function AppContent() {
   const { getCartItemCount } = useCart();
+  const { user, userProfile } = useAuth();
 
   return (
     <Router>
@@ -49,6 +52,7 @@ function AppContent() {
             <Route path="/track-order" element={<TrackOrderPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/checkout" element={<CheckoutPage />} />
+            <Route path="/payment-success" element={<PaymentSuccessPage />} />
             
             {/* Dashboard nested routes */}
             <Route path="/dashboard" element={<DashboardLayout />}>
@@ -65,6 +69,12 @@ function AppContent() {
           </Routes>
         </main>
         <Footer />
+        
+        {/* Support Chat - Show to everyone (logged in or not) */}
+        <SupportChat 
+          userId={user?.id} 
+          userName={userProfile?.full_name || user?.email || 'Guest'} 
+        />
       </div>
     </Router>
   );

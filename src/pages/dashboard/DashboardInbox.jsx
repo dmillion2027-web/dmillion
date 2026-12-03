@@ -242,7 +242,7 @@ export function DashboardInbox() {
                       message.status === 'unread' ? 'bg-yellow-500' : 'bg-gray-300'
                     }`}
                   />
-                  <div>
+                  <div className="flex-1 min-w-0">
                     <h4 className={`font-semibold text-sm ${
                       message.status === 'unread' ? 'text-black' : 'text-gray-700'
                     }`}>
@@ -253,7 +253,7 @@ export function DashboardInbox() {
                         ? 'text-gray-700'
                         : 'text-gray-500'
                     }`}>
-                      {message.message.substring(0, 100)}...
+                      {message.message.length > 80 ? message.message.substring(0, 80) + "..." : message.message}
                     </p>
                   </div>
                 </div>

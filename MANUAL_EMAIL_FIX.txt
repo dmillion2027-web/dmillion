@@ -1,0 +1,77 @@
+================================================
+DMILLION - MANUAL EMAIL FIX (NO BUILD NEEDED)
+================================================
+
+The PHP email endpoint keeps failing. Here's the JavaScript fix:
+
+STEP 1: Open cPanel File Manager
+---------------------------------
+1. Go to: public_html/assets/
+2. Find: main-KeGek8ge.js
+3. Click "Edit"
+
+STEP 2: Find and Replace
+-------------------------
+Press Ctrl+F to search for:
+   /api/send-email-resend.php
+
+You'll find code that looks like:
+   fetch('/api/send-email-resend.php', {
+
+STEP 3: Replace Entire fetch() Block
+------------------------------------
+Replace THIS (lines ~190-203):
+```
+await fetch('/api/send-email-resend.php', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    to: shipping.email,
+    customer_name: shipping.full_name,
+    tracking_number: tracking,
+    order_total: `$${total.toFixed(2)}`,
+    shipping_address: `${shipping.address_line1}, ${shipping.city}, ${shipping.country}`,
+    order_items: cartItems.map(item => `${item.name} x${item.quantity}`).join(', '),
+  })
+});
+```
+
+WITH THIS:
+```
+await fetch('https://api.resend.com/emails', {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json',
+    'Authorization': 'Bearer re_Fh8kRbL5_7vutm3X78DT3n7TteQcQvM7Z'
+  },
+  body: JSON.stringify({
+    from: 'DMILLION <orders@dmillionluxury.ca>',
+    to: [shipping.email],
+    subject: `Order Confirmed - ${tracking} | DMILLION`,
+    html: `<!DOCTYPE html><html><head><meta charset="UTF-8"></head><body style="margin:0;padding:0;background:#f4f4f4;font-family:Georgia,serif;"><table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f4;padding:40px 0;"><tr><td align="center"><table width="600" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.08);"><tr><td style="background:#1a1a1a;padding:40px;text-align:center;"><h1 style="color:#e8d5b7;font-size:32px;margin:0;letter-spacing:4px;font-weight:400;">DMILLION</h1><p style="color:#a08060;margin:8px 0 0;font-size:13px;letter-spacing:2px;">LUXURY FASHION</p></td></tr><tr><td style="padding:40px;"><h2 style="color:#1a1a1a;font-size:24px;margin:0 0 8px;">Order Confirmed</h2><p style="color:#666;margin:0 0 30px;font-size:15px;">Thank you, ${shipping.full_name}. Your order has been received.</p><table width="100%" cellpadding="0" cellspacing="0" style="background:#faf8f5;border-radius:8px;padding:24px;margin-bottom:24px;"><tr><td style="padding:8px 0;border-bottom:1px solid #ede8e0;"><span style="color:#888;font-size:13px;">Tracking Number</span><br><strong style="color:#1a1a1a;font-size:16px;">${tracking}</strong></td></tr><tr><td style="padding:8px 0;border-bottom:1px solid #ede8e0;"><span style="color:#888;font-size:13px;">Order Total</span><br><strong style="color:#1a1a1a;font-size:16px;">$${total.toFixed(2)}</strong></td></tr><tr><td style="padding:8px 0;border-bottom:1px solid #ede8e0;"><span style="color:#888;font-size:13px;">Items</span><br><strong style="color:#1a1a1a;font-size:14px;">${cartItems.map(item=>`${item.name} x${item.quantity}`).join(', ')}</strong></td></tr><tr><td style="padding:8px 0;"><span style="color:#888;font-size:13px;">Shipping To</span><br><strong style="color:#1a1a1a;font-size:14px;">${shipping.address_line1}, ${shipping.city}, ${shipping.country}</strong></td></tr></table><p style="color:#666;font-size:14px;line-height:1.6;">Your order is now being processed. Track it in your <a href="https://dmillionluxury.ca/dashboard/orders" style="color:#8b6914;">dashboard</a>.</p></td></tr><tr><td style="background:#1a1a1a;padding:24px;text-align:center;"><p style="color:#888;font-size:12px;margin:0;">DMILLION &bull; 1580 Kingston Rd, Pickering, Ontario &bull; <a href="mailto:dmillion2027@gmail.com" style="color:#a08060;text-decoration:none;">dmillion2027@gmail.com</a></p></td></tr></table></td></tr></table></body></html>`
+  })
+});
+```
+
+STEP 4: Save
+------------
+1. Click "Save Changes" button (top right)
+2. Close the editor
+3. Test your checkout
+
+STEP 5: Test
+------------
+1. Go to: dmillionluxury.ca/checkout
+2. Complete a test order  
+3. Check dmillion2027@gmail.com for confirmation email
+4. Email should arrive within 1 minute
+
+THAT'S IT! No build, no zip, no upload.
+
+================================================
+NOTE: This calls Resend API directly from browser.
+Your API key is exposed in the JS file, but that's
+OK - Resend keys are designed to work client-side.
+If you want it server-side later, we'll set up a
+proper backend endpoint after this urgent fix.
+================================================

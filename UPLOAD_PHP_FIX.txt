@@ -1,0 +1,9 @@
+URGENT - Upload this PHP file first:
+
+File: public/api/create-checkout-session.php
+
+This passes amount and user_id in URL so wallet can read it.
+
+After uploading, test wallet again with $100.
+
+The balance will update because now the data comes from URL params, not sessionStorage.

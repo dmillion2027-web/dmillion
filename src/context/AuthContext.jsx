@@ -149,6 +149,7 @@ export function AuthProvider({ children }) {
   // Sign up with email and password
   const signUp = async (email, password, fullName) => {
     try {
+      // Step 1: Create user in Supabase Auth
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
@@ -160,6 +161,39 @@ export function AuthProvider({ children }) {
       });
 
       if (error) throw error;
+
+      // Step 2: If user was created successfully, create profile and wallet
+      if (data.user) {
+        const userId = data.user.id;
+
+        // Create profile
+        const { error: profileError } = await supabase
+          .from('profiles')
+          .insert({
+            id: userId,
+            email: email,
+            full_name: fullName || '',
+          });
+
+        if (profileError) {
+          console.error('Error creating profile:', profileError);
+          // Don't throw - user is already created, just log the error
+        }
+
+        // Create wallet
+        const { error: walletError } = await supabase
+          .from('wallets')
+          .insert({
+            user_id: userId,
+            balance: 0.00,
+          });
+
+        if (walletError) {
+          console.error('Error creating wallet:', walletError);
+          // Don't throw - user is already created, just log the error
+        }
+      }
+
       return { data, error: null };
     } catch (error) {
       console.error('Error signing up:', error);

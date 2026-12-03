@@ -14,9 +14,23 @@ export function DashboardOverview() {
   const [ordersLoading, setOrdersLoading] = useState(true);
 
   useEffect(() => {
-    if (user) {
-      fetchOrders();
-    }
+    if (!user) return;
+    
+    fetchOrders();
+
+    // Real-time subscription for orders
+    const ordersSub = supabase
+      .channel(`overview-orders-${user.id}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'orders', filter: `user_id=eq.${user.id}` },
+        () => fetchOrders()
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(ordersSub);
+    };
   }, [user]);
 
   const fetchOrders = async () => {
